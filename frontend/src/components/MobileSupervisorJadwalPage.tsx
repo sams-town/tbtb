@@ -178,36 +178,60 @@ export function MobileSupervisorJadwalPage() {
       return { id: null, nama: 'Libur / Off' };
     }
 
+    // 1. Exact match by kode_shift field (if the DB stores it)
+    const byKode = shifts.find((s) => String((s as any).kode_shift || '').trim().toUpperCase() === clean);
+    if (byKode) return { id: byKode.id, nama: byKode.nama_shift };
+
+    // 2. Exact match by nama_shift (case-insensitive)
     const exact = shifts.find((s) => s.nama_shift.trim().toUpperCase() === clean);
     if (exact) return { id: exact.id, nama: exact.nama_shift };
 
-    if (clean === 'P' || clean === 'PAGI') {
-      const match = shifts.find((s) => s.nama_shift.toLowerCase().includes('pagi'));
-      if (match) return { id: match.id, nama: match.nama_shift };
-    }
-    if (clean === 'S' || clean === 'SIANG') {
-      const match = shifts.find((s) => s.nama_shift.toLowerCase().includes('siang'));
-      if (match) return { id: match.id, nama: match.nama_shift };
-    }
-    if (clean === 'M' || clean === 'MALAM') {
-      const match = shifts.find((s) => s.nama_shift.toLowerCase().includes('malam'));
-      if (match) return { id: match.id, nama: match.nama_shift };
-    }
-    if (clean.startsWith('MD') || clean.includes('MIDDLE')) {
-      const match = shifts.find((s) => s.nama_shift.toLowerCase().includes('middle'));
-      if (match) return { id: match.id, nama: match.nama_shift };
-    }
-    if (clean === 'OH') {
-      const match = shifts.find((s) => s.nama_shift.toLowerCase().includes('office'));
-      if (match) return { id: match.id, nama: match.nama_shift };
+    // 3. Map each known shift code to the EXACT nama_shift as stored in the database.
+    //    Using strict word-boundary matching to avoid picking wrong shifts (e.g. "Security Pagi" for P).
+    const CODE_TO_EXACT_NAME: Record<string, string[]> = {
+      P:    ['Pagi'],
+      S:    ['Siang'],
+      M:    ['Malam'],
+      MD:   ['Middle'],
+      MD10: ['Middle 10', 'Middle10'],
+      MD11: ['Middle 11', 'Middle11'],
+      OH:   ['Office Hour', 'Office Hours'],
+      P1:   ['Non Shift / Teknisi', 'Non Shift', 'Teknisi'],
+      P1S:  ['Non-shift Sabtu (Setengah Hari)', 'Non Shift Sabtu'],
+      N7:   ['Spv Gizi / Linen', 'Spv Gizi'],
+      N7S:  ['Spv Gizi Sabtu (Setengah Hari)', 'Spv Gizi Sabtu'],
+      DSP:  ['Dokter & SOD Pagi', 'DSP', 'Dokter Pagi'],
+      DSM:  ['Dokter & SOD Malam', 'DSM', 'Dokter Malam'],
+      S1:   ['Siang Fisioterapi', 'S1'],
+      S2:   ['Siang Gizi / Kantin', 'Siang Gizi', 'S2'],
+      TM:   ['Teknisi Malam', 'TM'],
+      FM:   ['Fismed Sabtu', 'FM'],
+      PT:   ['Part Timer', 'Part Time'],
+      AG:   ['Ahli Gizi'],
+      SCP:  ['Security Pagi', 'SCP'],
+      SCM:  ['Security Malam', 'SCM'],
+      RMP:  ['Rekam Medis Pagi', 'RMP'],
+      RMS:  ['Rekam Medis Sore', 'RMS'],
+      RMM:  ['Rekam Medis Malam', 'RMM'],
+    };
+
+    const candidates = CODE_TO_EXACT_NAME[clean];
+    if (candidates) {
+      for (const candidateName of candidates) {
+        const found = shifts.find(
+          (s) => s.nama_shift.trim().toLowerCase() === candidateName.toLowerCase()
+        );
+        if (found) return { id: found.id, nama: found.nama_shift };
+      }
     }
 
+    // 4. Try interpreting the code as a numeric shift ID
     const byId = shifts.find((s) => String(s.id) === clean);
     if (byId) return { id: byId.id, nama: byId.nama_shift };
 
-    const anyShift = shifts[0];
+    // 5. No match — return null so this row is flagged as an error (not silently mismapped)
     return {
-      id: anyShift ? anyShift.id : null,
+      id: null,
       nama: SHIFT_CODE_MAP[clean]?.nama || clean,
     };
   };

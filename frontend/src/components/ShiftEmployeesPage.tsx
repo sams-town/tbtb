@@ -159,9 +159,27 @@ function generateMappingTemplate(availableShifts: Shift[], allEmployees: Employe
     return `${day}/${mon}/${d.getFullYear()}`;
   };
 
+  // Gunakan shift pertama yang tersedia dari database sebagai contoh
+  const contohShift1 = availableShifts.find(s => s.nama_shift === 'Pagi') || availableShifts[0];
+  const contohShift2 = availableShifts.find(s => s.nama_shift === 'Siang') || availableShifts[1] || availableShifts[0];
+  const contohEmp1 = allEmployees[0];
+  const contohEmp2 = allEmployees[1] || allEmployees[0];
+
   const contoh = [
-    ['101', 'Budi Santoso', '1', 'Shift Pagi', fmt(firstDay), fmt(lastDay), '1'],
-    ['102', 'Siti Rahayu', '2', 'Shift Siang', fmt(firstDay), fmt(lastDay), '0'],
+    [
+      contohEmp1 ? contohEmp1.id : '2562',
+      contohEmp1 ? contohEmp1.name : 'Nama Karyawan 1',
+      contohShift1 ? contohShift1.id : '15',
+      contohShift1 ? contohShift1.nama_shift : 'Pagi',
+      fmt(firstDay), fmt(lastDay), '0'
+    ],
+    [
+      contohEmp2 ? contohEmp2.id : '2561',
+      contohEmp2 ? contohEmp2.name : 'Nama Karyawan 2',
+      contohShift2 ? contohShift2.id : '16',
+      contohShift2 ? contohShift2.nama_shift : 'Siang',
+      fmt(firstDay), fmt(lastDay), '0'
+    ],
   ];
 
   const ws1 = XLSX.utils.aoa_to_sheet([headers, ...contoh]);

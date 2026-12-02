@@ -267,16 +267,14 @@ export function MobileSupervisorJadwalPage() {
   const handleDownloadTemplate = () => {
     const wb = XLSX.utils.book_new();
     const bulanLabel = BULAN_NAMES[selectedBulan - 1];
-
     const sheetTitle = `Jadwal ${bulanLabel} ${selectedTahun}`;
 
+    // Header rows — hapus baris kosong dan Total Jam Kerja Efektif
     const r1 = ['JADWAL KERJA TENAGA PENUNJANG MEDIS RS TAMAN HARAPAN BARU'];
-    const r2 = [];
-    const r3 = ['Unit', `: ${unitName}`];
-    const r4 = ['Bulan', `: ${bulanLabel} ${selectedTahun}`];
-    const r5 = ['Total Jam Kerja Efektif', ': 175 Jam'];
-    const r6 = [];
+    const r2 = ['Unit', `: ${unitName}`];
+    const r3 = ['Bulan', `: ${bulanLabel} ${selectedTahun}`];
 
+    // Baris hari (M, S, S, R, K, J, S)
     const dayLetters = ['Nama Lengkap', 'Jabatan'];
     for (let d = 1; d <= daysInMonth; d++) {
       const dateObj = new Date(selectedTahun, selectedBulan - 1, d);
@@ -284,11 +282,13 @@ export function MobileSupervisorJadwalPage() {
       dayLetters.push(HARI_NAMES_SHORT[dayIdx]);
     }
 
+    // Baris angka tanggal
     const dateNumbers: any[] = ['', ''];
     for (let d = 1; d <= daysInMonth; d++) {
       dateNumbers.push(d);
     }
 
+    // Baris karyawan — kolom shift KOSONG
     const dataRows: any[] = [];
     const sourceEmployees = employees.slice(0, 15);
 
@@ -297,9 +297,7 @@ export function MobileSupervisorJadwalPage() {
         const jab = typeof emp.jabatan === 'object' ? emp.jabatan?.nama_jabatan : emp.jabatan || 'Perawat / Staf';
         const row = [emp.name, jab];
         for (let d = 1; d <= daysInMonth; d++) {
-          const mod = d % 5;
-          const sample = mod === 0 ? 'L' : mod === 1 ? 'P' : mod === 2 ? 'MD10' : mod === 3 ? 'S' : 'M';
-          row.push(sample);
+          row.push(''); // kosong, supervisor isi sendiri
         }
         dataRows.push(row);
       });
@@ -316,13 +314,13 @@ export function MobileSupervisorJadwalPage() {
       contoh.forEach(([n, j]) => {
         const row = [n, j];
         for (let d = 1; d <= daysInMonth; d++) {
-          row.push(d % 7 === 1 ? 'L' : 'P');
+          row.push('');
         }
         dataRows.push(row);
       });
     }
 
-    const ws1Data = [r1, r2, r3, r4, r5, r6, dayLetters, dateNumbers, ...dataRows];
+    const ws1Data = [r1, r2, r3, dayLetters, dateNumbers, ...dataRows];
     const ws1 = XLSX.utils.aoa_to_sheet(ws1Data);
 
     ws1['!cols'] = [
@@ -333,12 +331,21 @@ export function MobileSupervisorJadwalPage() {
 
     XLSX.utils.book_append_sheet(wb, ws1, sheetTitle.slice(0, 31));
 
-    const kodeRows = Object.entries(SHIFT_CODE_MAP).map(([kode, val], i) => [
-      i + 1,
-      kode,
-      val.nama,
-      val.jam,
-    ]);
+    // Sheet Kode Shift — diambil dari database (shifts), bukan hardcode
+    const kodeRows = shifts.length > 0
+      ? shifts.map((s, i) => [
+          i + 1,
+          s.nama_shift,
+          s.nama_shift,
+          `${s.jam_masuk || '00:00'} - ${s.jam_keluar || '00:00'}`,
+        ])
+      : Object.entries(SHIFT_CODE_MAP).map(([kode, val], i) => [
+          i + 1,
+          kode,
+          val.nama,
+          val.jam,
+        ]);
+
     const ws2 = XLSX.utils.aoa_to_sheet([
       ['No', 'Kode Shift', 'Nama Shift', 'Jam Kerja'],
       ...kodeRows,
